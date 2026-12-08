@@ -1,0 +1,12 @@
+{
+  "$comment": "Managed automatically when syncing with upstream. Do not edit by hand.",
+  "schema_version": 1,
+  "onboarding_type": "copied",
+  "action_type": "node",
+  "upstream": {
+    "repository": "hendrikmuhs/ccache-action",
+    "synced_tag": "v1.2.24",
+    "synced_commit": "f09c25b45002a07be2955cbe52e8cee55643f89d",
+    "archived": false
+  }
+}
