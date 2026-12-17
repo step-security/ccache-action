@@ -7,8 +7,12 @@ import * as io from "@actions/io";
 import * as exec from "@actions/exec";
 import * as process from "process";
 import * as cache from "@actions/cache";
+<<<<<<< 3b45db0ee6c0aec1c597bfd30ad34f91dcf67be8
 import { cacheDir, validateSubscription } from "./common";
 
+=======
+import { cacheDir, toSccacheSize } from "./common";
+>>>>>>> 54b53cba3796b29585c1ebeade74e795560a5c31
 
 export enum VARIANT {
   SCCACHE = "sccache",
@@ -76,6 +80,7 @@ export class Package {
 
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ccache"));
     const dlName = path.join(tmp, this.artifact)
+<<<<<<< 3b45db0ee6c0aec1c597bfd30ad34f91dcf67be8
     await execArgs("curl", [
       "-fL",
       "--retry", "3",
@@ -102,6 +107,17 @@ export class Package {
 
     if (url.endsWith(".zip")) {
       await execArgs("unzip", [dlName, "-d", tmp])
+=======
+    await execShell(`curl --fail --location --retry 5 '${url}' -o '${dlName}'`)
+
+    if (url.endsWith(".zip")) {
+      if (this.platform === PLATFORM.WINDOWS) {
+        const tar = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe");
+        await exec.exec(`"${tar}"`, ["-xf", dlName, "-C", tmp, srcFile]);
+      } else {
+        await execShell(`unzip '${dlName}' -d '${tmp}'`)
+      }
+>>>>>>> 54b53cba3796b29585c1ebeade74e795560a5c31
       fs.copyFileSync(path.join(tmp, srcFile), dstFile)
       fs.rmSync(tmp, { recursive: true })
     } else {
@@ -119,13 +135,24 @@ export class Package {
       ? path.join(process.env.USERPROFILE!, ".cargo", "bin")
       : "/usr/local/bin";
 
-    // Also prepend install path to PATH var
-    // To prevent pre-existing install potentially clobbering this one
-    core.addPath(binDir);
-
     const binName = isWindows ? `${this.variant}.exe` : this.variant;
     const binPath = path.join(binDir, binName);
+    fs.mkdirSync(binDir, { recursive: true });
+    // Stage next to the final binary so the rename stays on the same filesystem.
+    const stagingDir = fs.mkdtempSync(path.join(binDir, ".ccache-install-"));
+    const stagedBinary = path.join(stagingDir, binName);
+    try {
+      await this.downloadAndExtract(
+        `${this.packageName}/${binName}`,
+        stagedBinary);
+      checkSha256Sum(stagedBinary, this.sha256);
+      await execShell(`chmod +x '${stagedBinary}'`);
+      fs.renameSync(stagedBinary, binPath);
+    } finally {
+      fs.rmSync(stagingDir, { recursive: true, force: true });
+    }
 
+<<<<<<< 3b45db0ee6c0aec1c597bfd30ad34f91dcf67be8
     await this.downloadAndExtract(
       `${this.packageName}/${binName}`,
       binPath);
@@ -133,6 +160,10 @@ export class Package {
     checkSha256Sum(binPath, this.sha256);
 
     await execArgs("chmod", ["+x", binPath]);
+=======
+    // Prefer the verified installation to binaries elsewhere on PATH.
+    core.addPath(binDir);
+>>>>>>> 54b53cba3796b29585c1ebeade74e795560a5c31
   }
 
   /**
@@ -335,7 +366,7 @@ async function restore(ccacheVariant: string): Promise<void> {
     primaryKey: core.getInput("key"),
     // https://github.com/actions/cache/blob/73cb7e04054996a98d39095c0b7821a73fb5b3ea/src/utils/actionUtils.ts#L56
     restoreKeys: core.getInput("restore-keys").split("\n").map(s => s.trim()).filter(x => x !== ""),
-    appendTimestamp: core.getInput("append-timestamp")
+    appendTimestamp: core.getBooleanInput("append-timestamp")
   };
 
   const keyPrefix = ccacheVariant + "-";
@@ -384,6 +415,7 @@ async function configure(ccacheVariant: string, platform: string): Promise<void>
     core.info("Ccache config:");
     await execArgs("ccache", ["-p"]);
   } else {
+<<<<<<< 3b45db0ee6c0aec1c597bfd30ad34f91dcf67be8
     await execArgs("sccache", ["--start-server"], {
       env: {
         ...process.env,
@@ -392,6 +424,10 @@ async function configure(ccacheVariant: string, platform: string): Promise<void>
         SCCACHE_CACHE_SIZE: maxSize,
       },
     });
+=======
+    const options = `SCCACHE_IDLE_TIMEOUT=0 SCCACHE_DIR='${cacheDir(ccacheVariant)}' SCCACHE_CACHE_SIZE='${toSccacheSize(maxSize)}'`;
+    await execShell(`env ${options} sccache --start-server`);
+>>>>>>> 54b53cba3796b29585c1ebeade74e795560a5c31
   }
 }
 
