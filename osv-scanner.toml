@@ -1,0 +1,19 @@
+[[IgnoredVulns]]
+id = "GHSA-3g3m-2fjr-6pw4"
+reason = "glob is a dev dependency (jest/test-exclude) and is not bundled into dist"
+
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+reason = "glob is a dev dependency (jest/test-exclude) and is not bundled into dist"
+
+[[IgnoredVulns]]
+id = "GHSA-qxr8-q827-836c"
+reason = "glob is a dev dependency (jest/test-exclude) and is not bundled into dist"
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+reason = "minimatch.escape() is never called; @actions/glob only builds Minimatch from the cache dir path"
+
+[[IgnoredVulns]]
+id = "GHSA-g3hv-75wg-m249"
+reason = "Requires optimizationLevel >= 2; @actions/glob uses the default (1) and patterns are the fixed cache dir path"
