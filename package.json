@@ -1,5 +1,6 @@
 {
-  "name": "ccache-action",
+  "name": "@step-security/ccache-action",
+  "private": true,
   "version": "1.2.24",
   "description": "github action to speedup building using ccache",
   "main": "dist/restore/index.js",
@@ -21,24 +22,29 @@
     "c"
   ],
   "author": "step-security",
+  "publisher": "step-security",
   "license": "MIT",
   "dependencies": {
-    "@actions/cache": "^6.2.0",
+    "@actions/cache": "^6.3.0",
     "@actions/core": "^3.0.0",
     "@actions/exec": "^3.0.0",
     "@actions/io": "^3.0.2",
-    "axios": "^1.16.0"
+    "axios": "^1.22.0"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
-    "@types/node": "^26.2.0",
-    "@vercel/ncc": "^0.44.1",
-    "jest": "^30.4.2",
-    "ts-jest": "^29.4.4",
-    "typescript": "^5.9.3"
+    "@types/node": "^26.6.6",
+    "@vercel/ncc": "^0.45.0",
+    "jest": "^30.5.2",
+    "ts-jest": "^29.4.15",
+    "typescript": "^6.0.3"
   },
   "bugs": {
     "url": "https://github.com/step-security/ccache-action/issues"
   },
-  "homepage": "https://github.com/step-security/ccache-action#readme"
+  "homepage": "https://github.com/step-security/ccache-action#readme",
+  "engines": {
+    "node": ">=24",
+    "npm": ">=11"
+  }
 }

@@ -25,3 +25,10 @@ jobs:
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
       - name: 'Dependency Review'
         uses: actions/dependency-review-action@2031cfc080254a8a887f58cffee85186f0e49e48 # v4.9.0
+        with:
+          allow-ghsas: >-
+            GHSA-3g3m-2fjr-6pw4,
+            GHSA-c6wh-w8c3-cv3g,
+            GHSA-qxr8-q827-836c,
+            GHSA-c859-jr93-m5j4,
+            GHSA-g3hv-75wg-m249

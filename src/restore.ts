@@ -7,8 +7,7 @@ import * as io from "@actions/io";
 import * as exec from "@actions/exec";
 import * as process from "process";
 import * as cache from "@actions/cache";
-import { cacheDir, validateSubscription } from "./common";
-
+import { cacheDir, toSccacheSize, validateSubscription } from "./common";
 
 export enum VARIANT {
   SCCACHE = "sccache",
@@ -78,30 +77,19 @@ export class Package {
     const dlName = path.join(tmp, this.artifact)
     await execArgs("curl", [
       "-fL",
-      "--retry", "3",
+      "--retry", "5",
       "--retry-delay", "2",
       "--retry-all-errors",
       url, "-o", dlName,
     ])
 
-    // TEMP DEBUG — remove before merge: surface what curl actually wrote.
-    try {
-      const sz = fs.statSync(dlName).size;
-      core.info(`[debug] curl wrote ${sz} bytes from ${url}`);
-      if (sz < 4096) {
-        const buf = fs.readFileSync(dlName);
-        core.info(`[debug] full content (utf-8): ${buf.toString("utf-8")}`);
-        core.info(`[debug] full content (hex): ${buf.toString("hex")}`);
-      } else {
-        const head = fs.readFileSync(dlName, { encoding: null }).slice(0, 256);
-        core.info(`[debug] first 256 bytes (hex): ${head.toString("hex")}`);
-      }
-    } catch (e) {
-      core.info(`[debug] could not inspect downloaded file: ${e}`);
-    }
-
     if (url.endsWith(".zip")) {
-      await execArgs("unzip", [dlName, "-d", tmp])
+      if (this.platform === PLATFORM.WINDOWS) {
+        const tar = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe");
+        await exec.exec(`"${tar}"`, ["-xf", dlName, "-C", tmp, srcFile]);
+      } else {
+        await execArgs("unzip", [dlName, "-d", tmp])
+      }
       fs.copyFileSync(path.join(tmp, srcFile), dstFile)
       fs.rmSync(tmp, { recursive: true })
     } else {
@@ -119,20 +107,25 @@ export class Package {
       ? path.join(process.env.USERPROFILE!, ".cargo", "bin")
       : "/usr/local/bin";
 
-    // Also prepend install path to PATH var
-    // To prevent pre-existing install potentially clobbering this one
-    core.addPath(binDir);
-
     const binName = isWindows ? `${this.variant}.exe` : this.variant;
     const binPath = path.join(binDir, binName);
+    fs.mkdirSync(binDir, { recursive: true });
+    // Stage next to the final binary so the rename stays on the same filesystem.
+    const stagingDir = fs.mkdtempSync(path.join(binDir, ".ccache-install-"));
+    const stagedBinary = path.join(stagingDir, binName);
+    try {
+      await this.downloadAndExtract(
+        `${this.packageName}/${binName}`,
+        stagedBinary);
+      checkSha256Sum(stagedBinary, this.sha256);
+      await execArgs("chmod", ["+x", stagedBinary]);
+      fs.renameSync(stagedBinary, binPath);
+    } finally {
+      fs.rmSync(stagingDir, { recursive: true, force: true });
+    }
 
-    await this.downloadAndExtract(
-      `${this.packageName}/${binName}`,
-      binPath);
-
-    checkSha256Sum(binPath, this.sha256);
-
-    await execArgs("chmod", ["+x", binPath]);
+    // Prefer the verified installation to binaries elsewhere on PATH.
+    core.addPath(binDir);
   }
 
   /**
@@ -335,7 +328,7 @@ async function restore(ccacheVariant: string): Promise<void> {
     primaryKey: core.getInput("key"),
     // https://github.com/actions/cache/blob/73cb7e04054996a98d39095c0b7821a73fb5b3ea/src/utils/actionUtils.ts#L56
     restoreKeys: core.getInput("restore-keys").split("\n").map(s => s.trim()).filter(x => x !== ""),
-    appendTimestamp: core.getInput("append-timestamp")
+    appendTimestamp: core.getBooleanInput("append-timestamp")
   };
 
   const keyPrefix = ccacheVariant + "-";
@@ -389,7 +382,7 @@ async function configure(ccacheVariant: string, platform: string): Promise<void>
         ...process.env,
         SCCACHE_IDLE_TIMEOUT: "0",
         SCCACHE_DIR: cacheDir(ccacheVariant),
-        SCCACHE_CACHE_SIZE: maxSize,
+        SCCACHE_CACHE_SIZE: toSccacheSize(maxSize),
       },
     });
   }
